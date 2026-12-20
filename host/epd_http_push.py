@@ -4,7 +4,7 @@
 epd_http_push.py — 通过 WiFi/HTTP 向 3.7blueink 墨水屏推送画面
 
 不需要 SSH：设备上的 HTTP 服务提供 /api/push 接口，本脚本负责
-把图片转成 480x720 六色 4bpp 裸帧（172800 字节）并 POST 过去。
+把图片转成 720x480 六色 4bpp 裸帧（172800 字节）并 POST 过去。
 
 依赖：pip3 install pillow numpy  （图片转换）；无其它依赖（标准库 urllib）
 

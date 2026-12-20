@@ -12,7 +12,7 @@
 ## 效果（WiFi / HTTP，默认方式）
 
 ```bash
-# 1. 图片经 WiFi 推送（自动转换成 480x720 六色 4bpp 帧，POST /api/push）
+# 1. 图片经 WiFi 推送（自动转换成 720x480 六色 4bpp 帧，POST /api/push）
 python3 host/epd_http_push.py push --host 192.168.31.229 --image photo.jpg
 
 # 2. 查询设备状态
@@ -112,7 +112,7 @@ epd-ssh-push/
 | 项目 | 值 |
 |---|---|
 | MCU | ESP32-S3FH4R2，双核 240MHz，4MB QIO Flash，2MB QSPI PSRAM |
-| 屏幕 | HINK-T037A05 / GDEH037E01，3.7″ 六色，480×720，4bpp |
+| 屏幕 | HINK-T037A05 / GDEH037E01，3.7″ 六色，720×480，4bpp |
 | EPD 引脚 | MOSI=13, SCLK=12, CS=11, DC=10, RST=9, BUSY=8（**低=忙**） |
 | 外挂 Flash | W25Q（GPIO 14–17），与启动 Flash 独立 |
 | 单帧 | 720 行 × 240 字节 = 172,800 字节，行优先，高 4 位=左像素 |

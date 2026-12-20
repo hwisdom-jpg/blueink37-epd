@@ -7,7 +7,7 @@ epd_ssh_push.py — 通过 SSH 协议向 3.7blueink 墨水屏推送画面
     pip3 install paramiko pillow numpy
 
 工作原理：
-    1. 把任意图片转换/抖动成 480x720、4bpp、六色的裸帧（172800 字节）
+    1. 把任意图片转换/抖动成 720x480、4bpp、六色的裸帧（172800 字节）
     2. 通过 SSH 连接到设备，执行远端命令 `epd-push`（或 `epd-push-raw`）
     3. 把裸帧写进 SSH channel 的 stdin，设备端收到后写显存并刷新
 
@@ -31,7 +31,7 @@ epd_ssh_push.py — 通过 SSH 协议向 3.7blueink 墨水屏推送画面
     ssh epd@192.168.1.50 epd-push < frame.bin
 
 裸帧格式（与固件一致）：
-    480x720 像素，4bpp，每字节两个像素，高 4 位=左像素，低 4 位=右像素。
+    720x480 像素，4bpp，每字节两个像素，高 4 位=左像素，低 4 位=右像素。
     720 行 x 240 字节/行 = 172800 字节，行优先。
     色码：黑 0x0 白 0x1 黄 0x2 红 0x3 蓝 0x5 绿 0x6（0x4/0x7 非法）。
 """
@@ -62,10 +62,10 @@ except ImportError:
 
 
 # ── 面板常量 ──────────────────────────────────────────────
-EPD_W = 480
-EPD_H = 720
+EPD_W = 720
+EPD_H = 480
 EPD_FRAME_BYTES = EPD_W * EPD_H // 2   # 172800
-EPD_ROW_BYTES = EPD_W // 2             # 240
+EPD_ROW_BYTES = EPD_W // 2             # 360
 
 # 4bpp 色码（与 epd_jd7601.h 一致）
 CODE_BLACK, CODE_WHITE, CODE_YELLOW = 0x0, 0x1, 0x2
@@ -123,7 +123,7 @@ def _quantize_eink_dither(img, method: str, preset: str, cell: int,
     """复用工作区 eink-dither 库的 OKLab + 抖动算法（若可用）。
 
     注意 eink_dither.convert() 的 size 参数会产生正方形输出，
-    这里传入的 img 已裁成 480x720，所以必须 square=False、size=None。
+    这里传入的 img 已裁成 720x480，所以必须 square=False、size=None。
     cell>1 时先降采样量化，再最近邻放大，得到"色块尺度"效果。
     """
     import os as _os

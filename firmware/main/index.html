@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>六色墨水屏推图 · 480×720</title>
+<title>六色墨水屏推图 · 720×480</title>
 <style>
   :root{
     --bg:#14120f; --panel:#1e1b16; --panel2:#26221b; --line:#3a342a;
@@ -112,8 +112,8 @@
     <div>
       <label class="f">方向</label>
       <div class="seg" id="oriSeg">
-        <button data-v="port" class="on">竖屏</button>
-        <button data-v="land">横屏</button>
+        <button data-v="port">竖屏</button>
+        <button data-v="land" class="on">横屏</button>
       </div>
     </div>
 
@@ -193,10 +193,10 @@
 "use strict";
 
 /* ── 面板规格 ────────────────────────────────────────────
-   480×720，4bpp，每字节两个像素，高位像素在左。
-   单帧 480*720/2 = 172800 字节。
+   720×480，4bpp，每字节两个像素，高位像素在左。
+   单帧 720*480/2 = 172800 字节。
    色码来自屏幕原厂例程：0黑 1白 2黄 3红 5蓝 6绿 */
-const EPD_W = 480, EPD_H = 720, BUF = 172800;
+const EPD_W = 720, EPD_H = 480, BUF = 172800;
 
 const COLORS = [
   { code: 0x0, rgb: [0,   0,   0  ], name: '黑' },
@@ -216,7 +216,7 @@ let lastBytes = null;
 let busy = false;
 
 let fitMode = 'contain';
-let oriMode = 'port';
+let oriMode = 'land';
 let rotate = 0;
 
 /* ── 离屏画布兼容层 ────────────────────────────────────── */
@@ -302,10 +302,10 @@ function fitRect(sw, sh, tw, th, mode) {
 }
 
 function drawToTarget() {
-  /* 竖屏：直接 480×720；横屏：按 720×480 排版再转 90° 贴进来 */
-  const portrait = oriMode === 'port';
-  const layoutW = portrait ? EPD_W : EPD_H;
-  const layoutH = portrait ? EPD_H : EPD_W;
+  /* 面板原生 720×480 横向；选“竖屏”时把 720×480 的排版旋转 90° 塞进来 */
+  const landscape = oriMode === 'land';
+  const layoutW = landscape ? EPD_W : EPD_H;
+  const layoutH = landscape ? EPD_H : EPD_W;
 
   const t = makeCanvas(layoutW, layoutH);
   t.ctx.fillStyle = '#ffffff';
@@ -320,10 +320,10 @@ function drawToTarget() {
   o.ctx.fillStyle = '#ffffff';
   o.ctx.fillRect(0, 0, EPD_W, EPD_H);
 
-  if (portrait) {
+  if (landscape) {
     o.ctx.drawImage(t.canvas, 0, 0);
   } else {
-    /* 横版 720×480 顺时针 90° -> 480×720 */
+    /* 竖版 720×480 顺时针 90° -> 720×480 */
     o.ctx.save();
     o.ctx.translate(EPD_W, 0);
     o.ctx.rotate(Math.PI / 2);
@@ -595,10 +595,10 @@ function saveBin() {
   const blob = new Blob([lastBytes], { type: 'application/octet-stream' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'image-480x720.bin';
+  a.download = 'image-720x480.bin';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
-  setStatus(`已导出 image-480x720.bin（${lastBytes.length.toLocaleString()} 字节）`, 'ok');
+  setStatus(`已导出 image-720x480.bin（${lastBytes.length.toLocaleString()} 字节）`, 'ok');
 }
 
 /* ── 事件绑定 ──────────────────────────────────────────── */
