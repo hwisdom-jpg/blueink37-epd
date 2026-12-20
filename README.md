@@ -43,6 +43,20 @@ SSH 推图（默认关闭）：`main.c` 里 `#define ENABLE_SSH 0`。改 1 重�
 > 小窗口(DEFAULT_WINDOW_SZ=2000)下 stream_read 的窗口更新会死锁（要 512 字节分块读）。
 > 弱信号 WiFi 下，原生 HTTP 推图更简单直接，且已经验证可用。
 
+## 六色抖动 / 图像质量
+
+`epd_ssh_push.py` 的 `--preset` 现在**真正生效**了（之前只打印名字），并调好了默认值：
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `--method` | hybrid | 蓝噪声 + Atkinson 误差扩散 |
+| `--preset` | photo | photo/portrait/landscape/flat/text，每个带 saturate/contrast/lift/blur |
+| `--cell` | **2** | 色块尺度：2=更干净（推荐）；1=细节多但更花 |
+| photo 的 blur | **2.0** | 柔化过密纹理，减少六色颗粒 |
+
+实测这张羊群照：原默认（cell1 无预设）抖动很碎；改为 cell2 + photo 预设(blur2.0) 后
+大片区域变干净、羊群仍可辨认。想更锐一点可以 `--cell 1` 或 `--blur 0.6`。
+
 ## WiFi 固件升级（OTA）
 
 分区表是双 OTA（`otadata` + `ota_0` + `ota_1`，各 1.875MB）。升级流程全 WiFi，不用接电脑。

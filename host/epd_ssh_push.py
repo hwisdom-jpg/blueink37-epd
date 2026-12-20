@@ -89,6 +89,16 @@ COLOR_BY_NAME = {
     "red": CODE_RED, "blue": CODE_BLUE, "green": CODE_GREEN,
 }
 
+# 图片预处理预设（对齐 eink-dither convert.py，blur 略调大以压低六色抖动颗粒）
+#  - photo：通用照片（默认）   - landscape：风景彩度更高 / 更多柔化
+PRESETS = {
+    "photo":     {"saturate": 1.25, "contrast": 1.08, "lift": 0.12, "blur": 2.0},
+    "portrait":  {"saturate": 1.10, "contrast": 1.04, "lift": 0.18, "blur": 1.5},
+    "landscape": {"saturate": 1.45, "contrast": 1.06, "lift": 0.10, "blur": 1.5},
+    "flat":      {"saturate": 1.00, "contrast": 1.00, "lift": 0.00, "blur": 0.0},
+    "text":      {"saturate": 1.00, "contrast": 1.15, "lift": 0.00, "blur": 0.0},
+}
+
 
 # ── 图片 → 裸帧 ────────────────────────────────────────────
 
@@ -130,7 +140,8 @@ def _quantize_eink_dither(img, method: str, preset: str, cell: int,
     sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "eink_dither"))
     import eink_dither as ed
 
-    pre = {}
+    # 预设先提供默认值，命令行显式参数可覆盖
+    pre = dict(PRESETS.get(preset, {}))
     if saturate is not None:
         pre["saturate"] = saturate
     if contrast is not None:
@@ -172,7 +183,7 @@ def _quantize_eink_dither(img, method: str, preset: str, cell: int,
 
 
 def image_to_frame(path: str, *, method: str = "hybrid", preset: str = "photo",
-                   cell: int = 1, clean: int = 1, noise: float = 0.09,
+                   cell: int = 2, clean: int = 1, noise: float = 0.09,
                    strength: float = 0.65, saturate=None, contrast=None,
                    lift=None, blur=None, rotate: int = 0,
                    use_dither: bool = True, verbose: bool = True) -> bytes:
@@ -415,7 +426,8 @@ def add_image_args(p):
                    choices=["none", "floyd", "atkinson", "bluenoise", "hybrid"])
     p.add_argument("--preset", default="photo",
                    choices=["photo", "portrait", "landscape", "flat", "text"])
-    p.add_argument("--cell", type=int, default=1)
+    p.add_argument("--cell", type=int, default=2,
+                   help="色块尺度：2=默认（更干净）；1=逐像素（细节多但更花）")
     p.add_argument("--clean", type=int, default=1)
     p.add_argument("--noise", type=float, default=0.09)
     p.add_argument("--strength", type=float, default=0.65)
