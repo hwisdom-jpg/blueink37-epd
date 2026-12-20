@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=5.0"
+  espressif/mdns: "^1.16.1"
+  wolfssl/wolfssh: "^1.4.20"
+  wolfssl/wolfssl: "^5.7.6"

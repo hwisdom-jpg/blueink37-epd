@@ -1,0 +1,15 @@
+# ESP-IDF 构建产物
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+
+# Python
+host/.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# editor / temp
+*.swp
+*.tmp

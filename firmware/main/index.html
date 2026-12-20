@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>六色墨水屏推图 · 480×720</title>
+<style>
+  :root{
+    --bg:#14120f; --panel:#1e1b16; --panel2:#26221b; --line:#3a342a;
+    --ink:#efe8dc; --muted:#9a9080; --acc:#c9a04a; --ok:#5f9e6a;
+    --warn:#c9a227; --err:#c14a3d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);color:var(--ink);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    display:flex;flex-direction:column;
+  }
+  header{
+    padding:12px 18px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel);
+  }
+  header h1{font-size:15px;margin:0;font-weight:600}
+  .badge{font-size:11px;padding:2px 7px;border-radius:4px;
+         background:#2e2820;color:var(--muted);border:1px solid var(--line)}
+  main{flex:1;display:flex;min-height:0}
+  #left{flex:1;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  #right{width:340px;border-left:1px solid var(--line);background:var(--panel);
+         padding:16px;overflow:auto;display:flex;flex-direction:column;gap:13px}
+  .drop{border:2px dashed var(--line);border-radius:10px;padding:20px;text-align:center;
+        color:var(--muted);cursor:pointer;transition:.15s;background:var(--panel2)}
+  .drop:hover,.drop.over{border-color:var(--acc);color:var(--ink);background:#2b2419}
+  .drop b{color:var(--acc)}
+  .preview-wrap{flex:1;min-height:320px;display:flex;align-items:center;justify-content:center;
+                background:#0d0b09;border-radius:10px;border:1px solid var(--line);padding:10px}
+  #canvas{max-width:100%;max-height:100%;image-rendering:pixelated;border-radius:3px}
+  .empty{color:var(--muted);font-size:13px;text-align:center;line-height:1.8}
+  label.f{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;
+          letter-spacing:.4px;text-transform:uppercase}
+  select,input[type=text]{width:100%;background:var(--panel2);color:var(--ink);
+    border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:13px;font-family:inherit}
+  select:focus,input:focus{outline:none;border-color:var(--acc)}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{flex:1;background:var(--panel2);color:var(--muted);border:none;
+    padding:7px 3px;font-size:12px;cursor:pointer;font-family:inherit;
+    border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:none}
+  .seg button.on{background:var(--acc);color:#1a150e;font-weight:600}
+  .btn{width:100%;padding:11px;border-radius:7px;border:none;cursor:pointer;
+       font-size:14px;font-weight:600;font-family:inherit;transition:.15s}
+  .btn.primary{background:var(--acc);color:#1a150e}
+  .btn.primary:hover{background:#dcb35a}
+  .btn.primary:disabled{background:#4a4234;color:#7a7060;cursor:not-allowed}
+  .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);
+             padding:8px;font-size:12px;font-weight:400}
+  .btn.ghost:hover{color:var(--ink);border-color:var(--acc)}
+  #status{font-size:12px;line-height:1.6;padding:9px 11px;border-radius:6px;
+    background:var(--panel2);border-left:3px solid var(--line);white-space:pre-wrap;
+    word-break:break-word;min-height:38px}
+  #status.ok{border-left-color:var(--ok)}
+  #status.warn{border-left-color:var(--warn)}
+  #status.err{border-left-color:var(--err)}
+  .hint{font-size:11px;color:var(--muted);line-height:1.6}
+  .sep{height:1px;background:var(--line)}
+  .row{display:flex;gap:6px}
+  .row .btn{flex:1}
+  .warn-box{
+    font-size:12px;line-height:1.7;padding:10px 12px;border-radius:6px;
+    background:#2a2415;border-left:3px solid var(--warn);color:#d8cba8;
+  }
+  .warn-box b{color:var(--acc)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>六色墨水屏推图</h1>
+  <span class="badge">480 × 720 · E6 六色 4bpp</span>
+  <span class="badge" id="szbadge">172,800 B</span>
+  <a href="/ota" style="margin-left:auto;color:var(--acc);font-size:13px;text-decoration:none">固件升级 (OTA) →</a>
+</header>
+
+<main>
+  <div id="left">
+    <div class="drop" id="drop">
+      <b>点击选择图片</b> 或拖进来，也可以 Ctrl+V 粘贴<br>
+      <span style="font-size:12px">PNG / JPG / WebP / GIF / BMP</span>
+    </div>
+    <div class="preview-wrap">
+      <div class="empty" id="empty">还没有图片<br><span style="font-size:12px">选中后这里显示六色量化预览</span></div>
+      <canvas id="canvas" width="480" height="720" style="display:none"></canvas>
+    </div>
+  </div>
+
+  <div id="right">
+    <div>
+      <label class="f">设备地址</label>
+      <input type="text" id="host" value="epd.local" placeholder="192.168.1.123 或 epd.local" spellcheck="false">
+    </div>
+
+    <div>
+      <label class="f">适配方式</label>
+      <div class="seg" id="fitSeg">
+        <button data-v="contain" class="on">留白</button>
+        <button data-v="cover">裁切</button>
+        <button data-v="stretch">拉伸</button>
+      </div>
+    </div>
+
+    <div>
+      <label class="f">方向</label>
+      <div class="seg" id="oriSeg">
+        <button data-v="port" class="on">竖屏</button>
+        <button data-v="land">横屏</button>
+      </div>
+    </div>
+
+    <div>
+      <label class="f">抖动算法</label>
+      <select id="dither">
+        <option value="floyd">Floyd-Steinberg（照片）</option>
+        <option value="atkinson">Atkinson（硬朗）</option>
+        <option value="stucki">Stucki（细节）</option>
+        <option value="burkes">Burkes（快速）</option>
+        <option value="sierra">Sierra（暗部）</option>
+        <option value="bayer4">Bayer 4×4（网点）</option>
+        <option value="bayer8">Bayer 8×8（细网点）</option>
+        <option value="threshold">纯阈值（文字/矢量）</option>
+      </select>
+    </div>
+
+    <div>
+      <label class="f">饱和度 <span id="satV" style="color:var(--acc)">100</span></label>
+      <input type="range" id="sat" min="0" max="200" value="100">
+    </div>
+
+    <div>
+      <label class="f">亮度 <span id="brightnessV" style="color:var(--acc)">0</span></label>
+      <input type="range" id="brightness" min="-50" max="50" value="0">
+    </div>
+
+    <div>
+      <label class="f">对比度 <span id="contrastV" style="color:var(--acc)">0</span></label>
+      <input type="range" id="contrast" min="-50" max="50" value="0">
+    </div>
+
+    <div>
+      <label class="f">旋转（补偿屏方向）</label>
+      <div class="seg" id="rotSeg">
+        <button data-v="0" class="on">0°</button>
+        <button data-v="90">90°</button>
+        <button data-v="180">180°</button>
+        <button data-v="270">270°</button>
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <button class="btn primary" id="push" disabled>推送到屏幕</button>
+    <div class="row">
+      <button class="btn ghost" id="onlyBuf" disabled>仅写显存</button>
+      <button class="btn ghost" id="saveBin" disabled>导出 .bin</button>
+    </div>
+    <div id="status">待命中</div>
+
+    <div class="hint">
+      六色刷新较慢，20–40 秒属正常。推送后设备先回 200，刷新在后台跑。
+    </div>
+
+    <!-- 配网面板：只在设备处于 AP 配网模式时显示 -->
+    <div id="wifiPanel" style="display:none">
+      <div class="sep"></div>
+      <div class="warn-box">
+        设备当前在<b>配网模式</b>，还没连上 WiFi。<br>
+        填好家里 WiFi 后保存，设备会自动重启并连接。
+      </div>
+      <div style="margin-top:10px">
+        <label class="f">WiFi 名称（2.4G）</label>
+        <input type="text" id="wifiSsid" placeholder="你的路由器 SSID" spellcheck="false" autocomplete="off">
+      </div>
+      <div style="margin-top:8px">
+        <label class="f">WiFi 密码</label>
+        <input type="text" id="wifiPass" placeholder="没有密码就留空" spellcheck="false" autocomplete="off">
+      </div>
+      <button class="btn primary" id="saveWifi" style="margin-top:10px">保存并连接</button>
+    </div>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+/* ── 面板规格 ────────────────────────────────────────────
+   480×720，4bpp，每字节两个像素，高位像素在左。
+   单帧 480*720/2 = 172800 字节。
+   色码来自屏幕原厂例程：0黑 1白 2黄 3红 5蓝 6绿 */
+const EPD_W = 480, EPD_H = 720, BUF = 172800;
+
+const COLORS = [
+  { code: 0x0, rgb: [0,   0,   0  ], name: '黑' },
+  { code: 0x1, rgb: [255, 255, 255], name: '白' },
+  { code: 0x2, rgb: [255, 230, 0  ], name: '黄' },
+  { code: 0x3, rgb: [220, 20,  20 ], name: '红' },
+  { code: 0x5, rgb: [20,  80,  220], name: '蓝' },
+  { code: 0x6, rgb: [20,  160, 60 ], name: '绿' },
+];
+
+const el = id => document.getElementById(id);
+const canvas = el('canvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+let srcImage = null;
+let lastBytes = null;
+let busy = false;
+
+let fitMode = 'contain';
+let oriMode = 'port';
+let rotate = 0;
+
+/* ── 离屏画布兼容层 ────────────────────────────────────── */
+function makeCanvas(w, h) {
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const o = new OffscreenCanvas(w, h);
+    return { canvas: o, ctx: o.getContext('2d', { willReadFrequently: true }) };
+  }
+  const n = document.createElement('canvas');
+  n.width = w; n.height = h;
+  return { canvas: n, ctx: n.getContext('2d', { willReadFrequently: true }) };
+}
+
+/* ── 载入 ──────────────────────────────────────────────── */
+function loadFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    setStatus('不是图片文件', 'err'); return;
+  }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    srcImage = img;
+    URL.revokeObjectURL(url);
+    el('empty').style.display = 'none';
+    canvas.style.display = 'block';
+    render();
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    setStatus('图片解码失败，换一张', 'err');
+  };
+  img.src = url;
+}
+
+el('drop').addEventListener('click', () => {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => inp.files[0] && loadFile(inp.files[0]);
+  inp.click();
+});
+
+const drop = el('drop');
+['dragenter','dragover'].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => {
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+window.addEventListener('paste', e => {
+  for (const it of (e.clipboardData?.items || [])) {
+    if (it.type.startsWith('image/')) {
+      const f = it.getAsFile();
+      if (f) { loadFile(f); break; }
+    }
+  }
+});
+
+/* ── 几何 ──────────────────────────────────────────────── */
+function fitRect(sw, sh, tw, th, mode) {
+  if (mode === 'stretch') return { x: 0, y: 0, w: tw, h: th };
+  const sa = sw / sh, ta = tw / th;
+  if (mode === 'cover') {
+    if (sa > ta) {
+      const h = th, w = Math.round(sw * th / sh);
+      return { x: Math.round((w - tw) / 2), y: 0, w, h };
+    }
+    const w = tw, h = Math.round(sh * tw / sw);
+    return { x: 0, y: Math.round((h - th) / 2), w, h };
+  }
+  const s = Math.min(tw / sw, th / sh);
+  const w = Math.max(1, Math.round(sw * s));
+  const h = Math.max(1, Math.round(sh * s));
+  return { x: Math.round((tw - w) / 2), y: Math.round((th - h) / 2), w, h };
+}
+
+function drawToTarget() {
+  /* 竖屏：直接 480×720；横屏：按 720×480 排版再转 90° 贴进来 */
+  const portrait = oriMode === 'port';
+  const layoutW = portrait ? EPD_W : EPD_H;
+  const layoutH = portrait ? EPD_H : EPD_W;
+
+  const t = makeCanvas(layoutW, layoutH);
+  t.ctx.fillStyle = '#ffffff';
+  t.ctx.fillRect(0, 0, layoutW, layoutH);
+  t.ctx.imageSmoothingEnabled = true;
+  t.ctx.imageSmoothingQuality = 'high';
+
+  const r = fitRect(srcImage.naturalWidth, srcImage.naturalHeight, layoutW, layoutH, fitMode);
+  t.ctx.drawImage(srcImage, r.x, r.y, r.w, r.h);
+
+  const o = makeCanvas(EPD_W, EPD_H);
+  o.ctx.fillStyle = '#ffffff';
+  o.ctx.fillRect(0, 0, EPD_W, EPD_H);
+
+  if (portrait) {
+    o.ctx.drawImage(t.canvas, 0, 0);
+  } else {
+    /* 横版 720×480 顺时针 90° -> 480×720 */
+    o.ctx.save();
+    o.ctx.translate(EPD_W, 0);
+    o.ctx.rotate(Math.PI / 2);
+    o.ctx.drawImage(t.canvas, 0, 0);
+    o.ctx.restore();
+  }
+
+  if (rotate) {
+    const rv = makeCanvas(EPD_W, EPD_H);
+    rv.ctx.fillStyle = '#ffffff';
+    rv.ctx.fillRect(0, 0, EPD_W, EPD_H);
+    rv.ctx.save();
+    rv.ctx.translate(EPD_W / 2, EPD_H / 2);
+    rv.ctx.rotate(rotate * Math.PI / 180);
+    rv.ctx.drawImage(o.canvas, -EPD_W / 2, -EPD_H / 2);
+    rv.ctx.restore();
+    return rv.ctx.getImageData(0, 0, EPD_W, EPD_H);
+  }
+  return o.ctx.getImageData(0, 0, EPD_W, EPD_H);
+}
+
+/* ── 图像调整：饱和度 / 亮度 / 对比度 ──────────────────── */
+function applyAdjust(data, brightness, contrast, saturation) {
+  const b = brightness * 2.55;
+  const cf = (259 * (contrast + 255)) / (255 * (259 - contrast));
+  const sat = saturation / 100;
+
+  for (let i = 0; i < data.length; i += 4) {
+    let r = cf * (data[i]   - 128) + 128 + b;
+    let g = cf * (data[i+1] - 128) + 128 + b;
+    let bl= cf * (data[i+2] - 128) + 128 + b;
+
+    if (sat !== 1) {
+      /* 按感知亮度做饱和度调整，六色屏对饱和度比对色相敏感 */
+      const gray = 0.299 * r + 0.587 * g + 0.114 * bl;
+      r  = gray + (r  - gray) * sat;
+      g  = gray + (g  - gray) * sat;
+      bl = gray + (bl - gray) * sat;
+    }
+
+    data[i]   = r;
+    data[i+1] = g;
+    data[i+2] = bl;
+  }
+  return data;
+}
+
+/* ── 量化 ──────────────────────────────────────────────── */
+/* 返回调色板下标 0..5，而非色码。打包时再映射成 4bit 色码。 */
+function nearestIdx(r, g, b) {
+  let best = 0, bestD = Infinity;
+  for (let i = 0; i < COLORS.length; i++) {
+    const c = COLORS[i].rgb;
+    const dr = r - c[0], dg = g - c[1], db = b - c[2];
+    const d = dr*dr + dg*dg + db*db;
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+function quantizePlain(imgData) {
+  const d = imgData.data;
+  const n = EPD_W * EPD_H;
+  const out = new Uint8Array(n);
+  for (let p = 0, i = 0; p < n; p++, i += 4)
+    out[p] = nearestIdx(d[i], d[i+1], d[i+2]);
+  return out;
+}
+
+function ditherErrorDiffusion(imgData, kernelName) {
+  const W = EPD_W, H = EPD_H, n = W * H;
+  const d = imgData.data;
+  const eR = new Float32Array(n), eG = new Float32Array(n), eB = new Float32Array(n);
+  const out = new Uint8Array(n);
+
+  const kernels = {
+    floyd:    { div:16, taps:[[1,0,7],[-1,1,3],[0,1,5],[1,1,1]] },
+    atkinson: { div:8,  taps:[[1,0,1],[2,0,1],[-1,1,1],[0,1,1],[1,1,1],[0,2,1]] },
+    stucki:   { div:42, taps:[[1,0,8],[2,0,4],[-2,1,2],[-1,1,4],[0,1,8],[1,1,4],[2,1,2],[-2,2,1],[-1,2,2],[0,2,4],[1,2,2],[2,2,1]] },
+    burkes:   { div:32, taps:[[1,0,8],[2,0,4],[-2,1,2],[-1,1,4],[0,1,8],[1,1,4],[2,1,2]] },
+    sierra:   { div:32, taps:[[1,0,5],[2,0,3],[-2,1,2],[-1,1,4],[0,1,5],[1,1,4],[2,1,2],[-1,2,2],[0,2,3],[1,2,2]] },
+  };
+
+  if (kernelName.startsWith('bayer')) {
+    const N = kernelName === 'bayer4' ? 4 : 8;
+    let m = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+    for (let s = 4; s < N; s *= 2) {
+      const nm = [];
+      for (let y = 0; y < s*2; y++) {
+        nm.push(new Array(s*2));
+        for (let x = 0; x < s*2; x++) {
+          const q = (y < s ? 0 : 2) + (x < s ? 0 : 1);
+          nm[y][x] = m[y%s][x%s] * 4 + [0,2,3,1][q];
+        }
+      }
+      m = nm;
+    }
+    const mx = N*N;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const p = y*W+x, i = p*4;
+        /* 六色调色板间距比四色大，抖动幅度要相应放大，否则过渡看不出来 */
+        const off = ((m[y%N][x%N] + 0.5) / mx - 0.5) * 120;
+        out[p] = nearestIdx(
+          Math.max(0, Math.min(255, d[i]   + off)),
+          Math.max(0, Math.min(255, d[i+1] + off)),
+          Math.max(0, Math.min(255, d[i+2] + off))
+        );
+      }
+    }
+    return out;
+  }
+
+  const K = kernels[kernelName] || kernels.floyd;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const p = y*W+x, i = p*4;
+      const r = Math.max(0, Math.min(255, d[i]   + eR[p]));
+      const g = Math.max(0, Math.min(255, d[i+1] + eG[p]));
+      const b = Math.max(0, Math.min(255, d[i+2] + eB[p]));
+
+      const ci = nearestIdx(r, g, b);
+      out[p] = ci;
+
+      const c = COLORS[ci].rgb;
+      const dR = r - c[0], dG = g - c[1], dB = b - c[2];
+
+      for (const [dx, dy, wgt] of K.taps) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || nx >= W || ny >= H) continue;
+        const np = ny*W + nx;
+        eR[np] += dR * wgt / K.div;
+        eG[np] += dG * wgt / K.div;
+        eB[np] += dB * wgt / K.div;
+      }
+    }
+  }
+  return out;
+}
+
+/* ── 打包 4bpp ───────────────────────────────────────────
+   每字节两个像素：高 4 位是左边的像素，低 4 位是右边的。
+   色码不是调色板下标！必须查 COLORS[i].code 映射。
+   （这块屏色码跳过了 0x4，直接 0x5 蓝、0x6 绿） */
+function pack4bpp(idx) {
+  const out = new Uint8Array(BUF);
+  const total = EPD_W * EPD_H;
+  for (let i = 0, o = 0; i < total; i += 2, o++) {
+    const a = COLORS[idx[i]].code;
+    const b = COLORS[idx[i+1]].code;
+    out[o] = (a << 4) | b;
+  }
+  return out;
+}
+
+/* ── 渲染 ──────────────────────────────────────────────── */
+function render() {
+  if (!srcImage) return;
+
+  const imgData = drawToTarget();
+  applyAdjust(imgData.data,
+              parseFloat(el('brightness').value),
+              parseFloat(el('contrast').value),
+              parseFloat(el('sat').value));
+
+  const algo = el('dither').value;
+  const idx = algo === 'threshold'
+    ? quantizePlain(imgData)
+    : ditherErrorDiffusion(imgData, algo);
+
+  const outImg = ctx.createImageData(EPD_W, EPD_H);
+  const od = outImg.data;
+  for (let p = 0, i = 0; p < EPD_W*EPD_H; p++, i += 4) {
+    const c = COLORS[idx[p]].rgb;
+    od[i] = c[0]; od[i+1] = c[1]; od[i+2] = c[2]; od[i+3] = 255;
+  }
+  ctx.putImageData(outImg, 0, 0);
+
+  lastBytes = pack4bpp(idx);
+  el('szbadge').textContent = lastBytes.length.toLocaleString() + ' B';
+  el('push').disabled = false;
+  el('onlyBuf').disabled = false;
+  el('saveBin').disabled = false;
+}
+
+/* ── 状态栏 ────────────────────────────────────────────── */
+function setStatus(msg, kind) {
+  const s = el('status');
+  s.className = kind || '';
+  s.textContent = msg;
+}
+
+/* ── 推送 ──────────────────────────────────────────────── */
+function normalizeHost(h) {
+  h = (h || '').trim();
+  if (!h) return '';
+  if (!/^https?:\/\//i.test(h)) h = 'http://' + h;
+  return h.replace(/\/+$/, '');
+}
+
+async function pushToDevice(doRefresh) {
+  if (busy) return;
+  if (!lastBytes) { setStatus('先选一张图', 'warn'); return; }
+
+  const base = normalizeHost(el('host').value);
+  if (!base) { setStatus('填一下设备地址', 'warn'); return; }
+
+  let url = base + '/api/push';
+  if (!doRefresh) url += '?refresh=false';
+
+  busy = true;
+  el('push').disabled = true;
+  el('onlyBuf').disabled = true;
+  setStatus(doRefresh ? '正在传输…刷新在后台跑，约 20–40 秒' : '正在写入显存…');
+
+  const t0 = performance.now();
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 90000);
+
+    const res = await fetch(url, {
+      method: 'POST',
+      mode: 'cors',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Refresh': doRefresh ? 'true' : 'false',
+      },
+      body: lastBytes,
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch (_) {}
+
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+
+    if (!res.ok) {
+      setStatus(`设备返回 HTTP ${res.status}\n${text.slice(0, 300)}`, 'err');
+    } else if (json && json.success === false) {
+      setStatus(`设备拒绝：${json.error || json.message || text}`, 'err');
+    } else {
+      const msg = (json && json.message) ? json.message : '已接受';
+      setStatus(`推送成功（传输 ${secs}s）\n${msg}`, 'ok');
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      setStatus('超时。172KB 传输+刷新可能要 40 秒以上。\n设备可能已经在刷了，等一会儿看屏。', 'warn');
+    } else {
+      setStatus(
+        '推送失败：' + e.message + '\n\n' +
+        '常见原因：\n' +
+        '· 设备地址不对，或不在同一 WiFi\n' +
+        '· 固件没带 CORS 头\n' +
+        '· 浏览器限制私网请求（页面用 file:// 打开时常见）',
+        'err');
+    }
+  } finally {
+    busy = false;
+    el('push').disabled = false;
+    el('onlyBuf').disabled = false;
+  }
+}
+
+/* ── 导出 ──────────────────────────────────────────────── */
+function saveBin() {
+  if (!lastBytes) return;
+  const blob = new Blob([lastBytes], { type: 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'image-480x720.bin';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  setStatus(`已导出 image-480x720.bin（${lastBytes.length.toLocaleString()} 字节）`, 'ok');
+}
+
+/* ── 事件绑定 ──────────────────────────────────────────── */
+function bindSeg(id, onPick) {
+  const seg = el(id);
+  seg.querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => {
+      seg.querySelectorAll('button').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      onPick(b.dataset.v);
+    });
+  });
+}
+
+bindSeg('fitSeg', v => { fitMode = v; render(); });
+bindSeg('oriSeg', v => { oriMode = v; render(); });
+bindSeg('rotSeg', v => { rotate = parseInt(v, 10); render(); });
+
+el('dither').addEventListener('change', render);
+
+['brightness','contrast','sat'].forEach(id => {
+  el(id).addEventListener('input', () => {
+    el(id + 'V').textContent = el(id).value;
+  });
+});
+
+let rafId = null;
+function scheduleRender() {
+  if (rafId) return;
+  rafId = requestAnimationFrame(() => { rafId = null; render(); });
+}
+['brightness','contrast','sat'].forEach(id =>
+  el(id).addEventListener('input', scheduleRender));
+
+el('push').addEventListener('click', () => pushToDevice(true));
+el('onlyBuf').addEventListener('click', () => pushToDevice(false));
+el('saveBin').addEventListener('click', saveBin);
+
+const saved = localStorage.getItem('blu_eink_host');
+if (saved) el('host').value = saved;
+el('host').addEventListener('change', () =>
+  localStorage.setItem('blu_eink_host', el('host').value));
+
+/* ── 配网 ──────────────────────────────────────────────
+   页面如果是设备自己托管的（访问 192.168.4.1 或设备 IP），
+   说明同源，直接查 /api/status 就知道是不是在配网模式。 */
+async function checkWifiMode() {
+  try {
+    const res = await fetch(normalizeHost(el('host').value) + '/api/status',
+                            { mode: 'cors', cache: 'no-store' });
+    if (!res.ok) return;
+    const j = await res.json();
+    if (j.mode === 'ap') {
+      el('wifiPanel').style.display = 'block';
+      setStatus('设备在配网模式，先配好 WiFi 再推图', 'warn');
+    }
+  } catch (_) {
+    /* 查不到就当普通模式，不影响推图 */
+  }
+}
+
+async function saveWifi() {
+  const ssid = el('wifiSsid').value.trim();
+  const pass = el('wifiPass').value;
+  if (!ssid) { setStatus('先填 WiFi 名称', 'warn'); return; }
+
+  el('saveWifi').disabled = true;
+  setStatus('正在保存…');
+
+  try {
+    const body = 'ssid=' + encodeURIComponent(ssid) +
+                 '&pass=' + encodeURIComponent(pass);
+    const res = await fetch(normalizeHost(el('host').value) + '/api/wifi', {
+      method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    const text = await res.text();
+    let j = null;
+    try { j = JSON.parse(text); } catch (_) {}
+
+    if (res.ok && j && j.success) {
+      setStatus(`已保存 WiFi「${ssid}」。\n设备正在重启并连接，约 20 秒后看串口日志或重新访问设备 IP。`, 'ok');
+    } else {
+      setStatus('保存失败：' + text.slice(0, 200), 'err');
+      el('saveWifi').disabled = false;
+    }
+  } catch (e) {
+    setStatus('保存请求失败：' + e.message + '\n检查设备是否还在配网模式。', 'err');
+    el('saveWifi').disabled = false;
+  }
+}
+
+el('saveWifi').addEventListener('click', saveWifi);
+
+/* 页面打开先探一次模式。
+   如果这个页面是从设备自己托管的（http://192.168.x.x/ 或 192.168.4.1），
+   直接把 host 设成当前地址，省得用户手填。 */
+if (location.protocol === 'http:' || location.protocol === 'https:') {
+  el('host').value = location.host;
+  localStorage.setItem('blu_eink_host', el('host').value);
+}
+checkWifiMode();
+</script>
+</body>
+</html>

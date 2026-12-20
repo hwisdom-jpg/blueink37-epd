@@ -1,0 +1,14 @@
+# 4MB Flash 双 OTA 分区表（WiFi 固件升级）
+#
+# 布局：
+#   nvs       0x9000   20KB   WiFi 账号 / 设置
+#   otadata   0xE000   8KB    OTA 启动槽状态
+#   ota_0     0x10000  1.875MB 当前 app 槽
+#   ota_1     0x1F0000 1.875MB OTA 写入目标槽
+#
+# 结束于 0x3D0000（剩余 0x30000 未使用）
+# nvs / otadata / ota_0 / ota_1
+nvs,      data, nvs,     0x9000,   0x5000,
+otadata,  data, ota,     0xE000,   0x2000,
+ota_0,    app,  ota_0,   0x10000,  0x1E0000,
+ota_1,    app,  ota_1,   0x1F0000, 0x1E0000,
