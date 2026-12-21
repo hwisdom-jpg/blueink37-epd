@@ -57,6 +57,13 @@ SSH 推图（默认关闭）：`main.c` 里 `#define ENABLE_SSH 0`。改 1 重�
 实测这张羊群照：原默认（cell1 无预设）抖动很碎；改为 cell2 + photo 预设(blur2.0) 后
 大片区域变干净、羊群仍可辨认。想更锐一点可以 `--cell 1` 或 `--blur 0.6`。
 
+## 天气看板（每天 08:00 自动推送）
+
+- `host/weather_dashboard.py`：open-meteo → 720×480 六色天气看板 → HTTP 推送
+- 地点 山西大同；黑色顶栏+大温度+当前天气/图标+3 天预报+日出日落
+- macOS LaunchAgent `com.hwisdom.epd.weather` 每天 08:00 运行（见 [docs/WEATHER.md](docs/WEATHER.md)）
+- 预览：[docs/weather-preview.png](docs/weather-preview.png)
+
 ## 电源管理（自动 light sleep + WiFi 唤醒）
 
 - `CONFIG_PM_ENABLE=y` + `CONFIG_FREERTOS_USE_TICKLESS_IDLE=y` + `esp_pm_configure(max=160,min=80,light_sleep_enable=true)`

@@ -13,3 +13,7 @@ __pycache__/
 # editor / temp
 *.swp
 *.tmp
+
+# weather dashboard logs
+host/weather.log
+host/weather.err.log
