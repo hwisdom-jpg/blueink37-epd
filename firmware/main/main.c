@@ -38,7 +38,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <fcntl.h>
-#include <sys/select.h>
+#include <esp_pm.h>
 
 static const char *TAG = "main";
 
@@ -137,4 +137,20 @@ void app_main(void)
 #endif
 
     ESP_LOGI(TAG, "启动完成。HTTP 推图: http://<device-ip>/ 或 POST /api/push");
+
+#if CONFIG_PM_ENABLE
+    /* 自动 light sleep：空闲时 CPU 睡，WiFi 保持关联；
+     * 收到 WiFi 请求（HTTP）时由 WiFi MAC 唤醒，处理完自动再睡。 */
+    esp_pm_config_t pm_config = {
+        .max_freq_mhz = 160,
+        .min_freq_mhz = 80,
+        .light_sleep_enable = true,
+    };
+    esp_err_t pm_err = esp_pm_configure(&pm_config);
+    if (pm_err != ESP_OK) {
+        ESP_LOGW(TAG, "esp_pm_configure 失败: %s", esp_err_to_name(pm_err));
+    } else {
+        ESP_LOGI(TAG, "自动 light sleep 已启用（WiFi 唤醒）");
+    }
+#endif
 }

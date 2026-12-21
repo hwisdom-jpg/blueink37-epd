@@ -226,3 +226,18 @@ cd epd-ssh-push/host
   2. POST /api/ota 947168 字节 → success → 重启 → running ota_1, next ota_0
   3. 再 OTA → 回 ota_0；OTA 后 HTTP 推图正常
   4. 用 OTA 推送 v1.1.0 → running ota_1, app_version "1.1.0"
+
+## 12. 2026-12-21：自动 light sleep + WiFi 唤醒 + 连接重试
+
+- sdkconfig.defaults 新增：CONFIG_PM_ENABLE、CONFIG_FREERTOS_USE_TICKLESS_IDLE、
+  CONFIG_PM_SLP_IRAM_OPT、CONFIG_PM_RTOS_IDLE_OPT、CONFIG_ESP_WIFI_SLP_IRAM_OPT、
+  CONFIG_FREERTOS_HZ=1000。
+- main.c 结尾 esp_pm_configure(max 160 / min 80 / light_sleep_enable=true)；
+  net_server.c 把 esp_wifi_set_ps 从 WIFI_PS_NONE 改回 WIFI_PS_MIN_MODEM（必须）。
+- 注意：改 sdkconfig.defaults 后要删掉 firmware/sdkconfig 让它重新生成。
+- 连接重试：STA_TIMEOUT_MS 15000→30000；DISCONNECTED 事件不再首次失败就放弃，
+  最多重试 5 次；AP 配网模式下有凭据且 2 分钟无客户端连接时 esp_restart() 重试。
+- 实测：路由器重启后复位设备 → rssi -79 → 拿到 IP → "Light sleep: ENABLED" →
+  空闲 20s 后 ping 6–228ms、curl 200/0.29s；再空闲 15s → curl 0.23s。
+- light sleep 时 USB-Serial/JTAG 会消失（正常现象，IDF 文档亦有说明）。
+- ⚠️ 有一次连接后连续 3 次 8s 超时（首次唤醒较慢），之后恢复正常；uptime 持续增长。

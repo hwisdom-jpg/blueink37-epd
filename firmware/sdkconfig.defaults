@@ -46,3 +46,13 @@ CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
 
 # ── wolfSSL / wolfSSH（托管组件自带 user_settings.h） ─────
 CONFIG_ESP_ENABLE_WOLFSSH=y
+
+# ── 电源管理：空闲自动 light sleep + WiFi 唤醒 ────────────
+# 空闲时 CPU 自动进 light sleep（tickless idle）；WiFi modem sleep 保持关联，
+# 收到 WiFi 包（HTTP 请求）时 WiFi MAC 唤醒 CPU → 处理请求 → 再睡回去。
+CONFIG_PM_ENABLE=y
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+CONFIG_PM_SLP_IRAM_OPT=y
+CONFIG_PM_RTOS_IDLE_OPT=y
+CONFIG_ESP_WIFI_SLP_IRAM_OPT=y
+CONFIG_FREERTOS_HZ=1000

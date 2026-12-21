@@ -51,12 +51,13 @@ static const char *TAG = "net";
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAILED_BIT    BIT1
-#define STA_TIMEOUT_MS     15000
+#define STA_TIMEOUT_MS     30000
 
 /* 帧缓冲与锁改由 frame_buffer.c 统一管理（HTTP 与 SSH 共用） */
 static EventGroupHandle_t s_wifi_evt = NULL;
 static bool s_ap_mode = false;
 static volatile bool s_ever_connected = false;
+static volatile int s_connect_attempts = 0;
 
 /* 外部提供：页面本体（CMake 的 EMBED_FILES 转成符号） */
 extern const uint8_t index_html_start[] __asm__("_binary_index_html_start");
@@ -375,13 +376,17 @@ static void wifi_event_handler(void *arg, esp_event_base_t base,
         if (s_ever_connected) {
             /* 连上过之后掉线：自动重连 */
             esp_wifi_connect();
+        } else if (++s_connect_attempts < 6) {
+            /* 首次连接失败：自动重试（最多 5 次），不要一次失败就放弃 */
+            ESP_LOGW(TAG, "连接失败 (第 %d 次)，重试...", s_connect_attempts);
+            esp_wifi_connect();
         } else {
-            /* 首次连接失败交给 net_start 的超时判断 */
             xEventGroupSetBits(s_wifi_evt, WIFI_FAILED_BIT);
         }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *ev = (ip_event_got_ip_t *)data;
         s_ever_connected = true;
+        s_connect_attempts = 0;
         ESP_LOGI(TAG, "拿到 IP: " IPSTR, IP2STR(&ev->ip_info.ip));
         xEventGroupSetBits(s_wifi_evt, WIFI_CONNECTED_BIT);
     }
@@ -433,11 +438,13 @@ static bool start_sta(const char *ssid, const char *pass)
     strncpy((char *)sta.sta.password, pass, sizeof(sta.sta.password) - 1);
     sta.sta.threshold.authmode = strlen(pass) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
 
+    s_connect_attempts = 0;
     esp_wifi_set_mode(WIFI_MODE_STA);
     esp_wifi_set_config(WIFI_IF_STA, &sta);
     esp_wifi_start();
-    /* 关闭 WiFi 省电，弱信号下减少丢包/响应延迟 */
-    esp_wifi_set_ps(WIFI_PS_NONE);
+    /* WiFi modem sleep：配合 CONFIG_PM_ENABLE 的自动 light sleep，
+     * 空闲时休眠、有 WiFi 包时由 WiFi MAC 唤醒（见 main.c esp_pm_configure） */
+    esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
 
     ESP_LOGI(TAG, "正在连接 WiFi: %s", ssid);
     EventBits_t bits = xEventGroupWaitBits(s_wifi_evt,
@@ -488,6 +495,22 @@ static esp_err_t start_ap(void)
     return ESP_OK;
 }
 
+/* AP 配网模式下的自动重试：有凭据却落到 AP 模式时，
+ * 若 2 分钟没有客户端连到 AP（没人在配网），就重启重试 STA 连接。 */
+static void ap_retry_task(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(120000));
+        wifi_sta_list_t list;
+        memset(&list, 0, sizeof(list));
+        if (esp_wifi_ap_get_sta_list(&list) == ESP_OK && list.num == 0) {
+            ESP_LOGW(TAG, "AP 模式无人配网 2 分钟，重启重试 STA 连接");
+            esp_restart();
+        }
+    }
+}
+
 esp_err_t net_start(const char *default_ssid, const char *default_pass)
 {
     /* 帧缓冲由 frame_buffer.c 统一分配（HTTP 与 SSH 共用） */
@@ -534,6 +557,9 @@ esp_err_t net_start(const char *default_ssid, const char *default_pass)
         esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &wifi_event_handler, NULL);
         err = start_ap();
         if (err == ESP_OK) err = start_http();
+        if (err == ESP_OK && have_creds) {
+            xTaskCreate(ap_retry_task, "ap_retry", 3072, NULL, 3, NULL);
+        }
     }
 
     return err;

@@ -57,6 +57,18 @@ SSH 推图（默认关闭）：`main.c` 里 `#define ENABLE_SSH 0`。改 1 重�
 实测这张羊群照：原默认（cell1 无预设）抖动很碎；改为 cell2 + photo 预设(blur2.0) 后
 大片区域变干净、羊群仍可辨认。想更锐一点可以 `--cell 1` 或 `--blur 0.6`。
 
+## 电源管理（自动 light sleep + WiFi 唤醒）
+
+- `CONFIG_PM_ENABLE=y` + `CONFIG_FREERTOS_USE_TICKLESS_IDLE=y` + `esp_pm_configure(max=160,min=80,light_sleep_enable=true)`
+- WiFi 用 `WIFI_PS_MIN_MODEM`：空闲时 CPU 自动进 light sleep，WiFi 保持关联；
+  收到 WiFi 包（HTTP 请求）时由 WiFi MAC 唤醒 CPU → 处理请求 → 再睡回去。
+- 实测：空闲 20s 后 ping 延迟 6–228ms，curl 0.29s；再空闲 15s 后 curl 0.23s。
+- ⚠️ light sleep 时 USB-Serial/JTAG 会从系统消失（正常）；打开串口时 DTR/RTS
+  可能复位设备。需要串口日志时先让设备保持活动（比如发请求）或重新插拔。
+- 连接重试：断线自动重连（`esp_wifi_connect()`）；首次连接失败最多重试 5 次
+  （`STA_TIMEOUT_MS=30000`）；落到 AP 配网模式且有凭据时，若 2 分钟无客户端
+  连入 AP，会自动重启重试 STA。
+
 ## WiFi 固件升级（OTA）
 
 分区表是双 OTA（`otadata` + `ota_0` + `ota_1`，各 1.875MB）。升级流程全 WiFi，不用接电脑。
