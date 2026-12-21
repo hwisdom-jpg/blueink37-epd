@@ -12,6 +12,7 @@
 #include "ota_server.h"
 #include "frame_buffer.h"
 #include "ota_progress.h"
+#include "epd_jd7601.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -143,6 +144,10 @@ static esp_err_t ota_upload_post(httpd_req_t *req)
                             "{\"success\":false,\"error\":\"esp_ota_begin failed\"}");
     }
 
+    /* 进 fast mono：黑白快刷 LUT，一帧 ~0.5s（六色要 29s） */
+    esp_err_t mono_err = epd_fast_mono_enter();
+    ESP_LOGI(TAG, "OTA fast mono: %s", esp_err_to_name(mono_err));
+
     /* 黑白进度页：0% —— 开始接收 */
     ota_progress_show(OTA_PROGRESS_RECV, 0, 0, (uint32_t)req->content_len);
 
@@ -183,8 +188,8 @@ static esp_err_t ota_upload_post(httpd_req_t *req)
             last_pct = pct;
             ESP_LOGI(TAG, "OTA %d%% (%u bytes)", pct, (unsigned)total);
         }
-        /* 黑白进度页：每 25% 刷一次（每次 ~29s，电子纸的刷新速度所限） */
-        if (pct >= shown_pct + 25) {
+        /* 黑白进度页：fast mono 每帧 ~0.5s，每 5% 刷一次 */
+        if (pct >= shown_pct + 5) {
             shown_pct = pct;
             ota_progress_show(OTA_PROGRESS_RECV, pct, (uint32_t)total,
                               (uint32_t)req->content_len);
@@ -209,6 +214,7 @@ static esp_err_t ota_upload_post(httpd_req_t *req)
         s_ota_busy = false;
         ota_progress_show(OTA_PROGRESS_FAIL, 0, (uint32_t)total,
                           (uint32_t)req->content_len);
+        epd_restore_six_color();
         return ota_send_err(req, "500 Internal Server Error",
                             "{\"success\":false,\"error\":\"OTA write/verify failed\"}");
     }
@@ -219,6 +225,7 @@ static esp_err_t ota_upload_post(httpd_req_t *req)
         ESP_LOGE(TAG, "esp_ota_set_boot_partition failed: %s", esp_err_to_name(err));
         ota_progress_show(OTA_PROGRESS_FAIL, 0, (uint32_t)total,
                           (uint32_t)req->content_len);
+        epd_restore_six_color();
         return ota_send_err(req, "500 Internal Server Error",
                             "{\"success\":false,\"error\":\"set boot partition failed\"}");
     }

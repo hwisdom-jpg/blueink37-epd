@@ -119,6 +119,12 @@ esp_err_t epd_fill(uint8_t color_code, uint32_t timeout_ms);
 /* 重启后画面会丢，深睡前确保已经刷新过 */
 esp_err_t epd_sleep(void);
 
+/* 进入原厂 Fast mono 黑白快刷模式（LUT 覆盖，需重启恢复六色） */
+esp_err_t epd_fast_mono_enter(void);
+
+/* 硬件复位 + 0xE9 0x01，恢复原厂六色 LUT */
+esp_err_t epd_restore_six_color(void);
+
 #ifdef __cplusplus
 }
 #endif

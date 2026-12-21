@@ -392,6 +392,37 @@ static void wifi_event_handler(void *arg, esp_event_base_t base,
     }
 }
 
+/* 临时测试：Fast mono 黑白快刷（用原厂反推的 LUT 序列）。 */
+static esp_err_t mono_test_handler(httpd_req_t *req)
+{
+    uint8_t *fb = fb_get();
+    if (!fb) return httpd_resp_send_500(req);
+
+    if (!fb_lock(0)) return httpd_resp_send_500(req);
+    memset(fb, 0x11, EPD_FRAME_BYTES);            /* 白底 */
+    for (int y = 150; y < 330; y++)               /* 黑块 */
+        for (int x = 80; x < 640; x++) {
+            uint8_t *pr = fb + (size_t)y * EPD_ROW_BYTES + (x >> 1);
+            *pr = (x & 1) ? (uint8_t)(*pr & 0xF0) : (uint8_t)(*pr & 0x0F);
+        }
+    fb_unlock();
+
+    uint32_t t0 = esp_log_timestamp();
+    esp_err_t e = epd_fast_mono_enter();
+    uint32_t t1 = esp_log_timestamp();
+    bool ok = false;
+    if (e == ESP_OK) ok = (epd_display(fb, EPD_FRAME_BYTES, 90000) == ESP_OK);
+    uint32_t t2 = esp_log_timestamp();
+    epd_restore_six_color();   /* 测试完恢复六色 LUT，别把设备留在 mono 模式 */
+
+    char buf[256];
+    snprintf(buf, sizeof(buf),
+             "{\"enter_ms\":%u,\"display_ms\":%u,\"enter_err\":%d,\"ok\":%s}",
+             (unsigned)(t1 - t0), (unsigned)(t2 - t1), (int)e, ok ? "true" : "false");
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, buf);
+}
+
 /* ── 启动 ───────────────────────────────────────────────── */
 
 static esp_err_t start_http(void)
@@ -411,6 +442,7 @@ static esp_err_t start_http(void)
         { .uri = "/",           .method = HTTP_GET,     .handler = index_handler  },
         { .uri = "/api/status", .method = HTTP_GET,     .handler = status_handler },
         { .uri = "/api/push",   .method = HTTP_POST,    .handler = push_handler   },
+        { .uri = "/api/mono_test", .method = HTTP_POST, .handler = mono_test_handler },
         { .uri = "/api/wifi",   .method = HTTP_POST,    .handler = wifi_handler   },
         { .uri = "/api/*",      .method = HTTP_OPTIONS, .handler = options_handler },
     };

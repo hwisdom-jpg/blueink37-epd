@@ -10,6 +10,7 @@
  *   0x07 1 byte  DSLP       深睡，参数 0xA5
  */
 #include "epd_jd7601.h"
+#include "fast_mono_lut.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -371,6 +372,39 @@ esp_err_t epd_fill(uint8_t color_code, uint32_t timeout_ms)
 
     if (err != ESP_OK) return err;
     return epd_end_write_and_refresh(timeout_ms);
+}
+
+/* 进入原厂 Fast mono（黑白快速刷新）模式。
+ * 反推自原厂固件的设置序列（0x42005b74）：
+ *   cmd 0x00 data 0x0F 0xA9
+ *   cmd 0x20 data 799 字节 LUT
+ *   cmd 0x30 data 0x07
+ * 之后照常 0x10 写帧 + 0x04/0x12/0x02 就走单色快刷波形（原厂 120Hz@40MHz）。
+ * 会覆盖六色 LUT，测试完需重初始化/重启才能回到六色。 */
+/* 退出 fast mono：硬件复位 + 0xE9 0x01，从 OTP 重新加载原厂六色 LUT。 */
+esp_err_t epd_restore_six_color(void)
+{
+    if (!s_ctx.inited) return ESP_ERR_INVALID_STATE;
+    esp_err_t err = do_reset(10000);
+    if (err != ESP_OK) return err;
+    err = init_jd7601();
+    if (err == ESP_OK) s_ctx.written = 0;
+    ESP_LOGI(TAG, "已恢复六色 LUT (%s)", err == ESP_OK ? "OK" : "失败");
+    return err;
+}
+
+esp_err_t epd_fast_mono_enter(void)
+{
+    if (!s_ctx.inited) return ESP_ERR_INVALID_STATE;
+    esp_err_t err = write_cmd(0x00);
+    if (err == ESP_OK) err = write_data_byte(0x0F);
+    if (err == ESP_OK) err = write_data_byte(0xA9);
+    if (err == ESP_OK) err = write_cmd(0x20);
+    if (err == ESP_OK) err = write_data(EPD_FAST_MONO_LUT, sizeof(EPD_FAST_MONO_LUT));
+    if (err == ESP_OK) err = write_cmd(0x30);
+    if (err == ESP_OK) err = write_data_byte(0x07);
+    ESP_LOGI(TAG, "fast mono 设置 %s", err == ESP_OK ? "OK" : "失败");
+    return err;
 }
 
 esp_err_t epd_sleep(void)

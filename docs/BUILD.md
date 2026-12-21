@@ -266,3 +266,21 @@ cd epd-ssh-push/host
   然后 v1.1.3 → v1.1.3 第二次 OTA（进度页生效，412.2s）成功；
   重启后 app_version 1.1.3；随后重推天气看板恢复正常。
 - 预览：docs/ota-progress-preview.png
+
+## 15. 2026-12-21：v1.1.4 — 反推原厂 Fast mono，OTA 进度页快刷 29s → 0.5s
+
+- 用户指出：黑白画面不该用六色刷新逻辑（29s）。原厂固件有 "Fast mono timing:
+  full panel, 120 Hz, 40 MHz SPI (known-good path)" 字符串。
+- 反推（xtensa-esp32s3-elf-objdump）得到快速单色 LUT 设置序列：
+  `cmd 0x00 data 0x0F 0xA9` → `cmd 0x20` + 799 字节 LUT（原厂 0x3c10cc3a）
+  → `cmd 0x30 data 0x07`；之后照常 0x10 写帧 + 0x04/0x12/0x02 触发。
+- 实测：`/api/mono_test` → `display_ms: 527`（六色 29000ms），快 55 倍。
+- `epd_jd7601.c` 新增 `epd_fast_mono_enter()` / `epd_restore_six_color()`
+  （硬件复位 + 0xE9 0x01 重新从 OTP 载入六色 LUT）。LUT 在 `fast_mono_lut.h`。
+- `ota_server.c`: OTA 开始后先 `epd_fast_mono_enter()`；进度阈值 25%→5%
+  （每帧 0.5s）；失败时 `epd_restore_six_color()`。成功后重启自然恢复六色。
+- 实测 OTA：412s → 35.3s（v1.1.4 自更新）；随后 18.2s。
+- 仍保留 `/api/mono_test` 诊断接口（测试完会 restore six color）。
+- 修 weather_dashboard 的 resolve_host：以前会把路由器 192.168.31.1 的
+  `/api/status` 401 JSON 当成设备；现校验 success && frame_bytes。
+  fetch_weather 加 3 次重试（open-meteo 偶发 SSL EOF）。

@@ -326,11 +326,15 @@ def img_to_frame(img):
 # ── 设备地址 & 推送 ─────────────────────────────────────
 
 def _status(host, timeout=4):
+    """返回设备的 /api/status JSON；必须像设备才接受（别把路由器 401 当设备）。"""
     try:
         with urllib.request.urlopen("http://%s/api/status" % host, timeout=timeout) as r:
-            return json.loads(r.read())
+            d = json.loads(r.read())
+        if isinstance(d, dict) and d.get("success") and "frame_bytes" in d:
+            return d
     except Exception:
-        return None
+        pass
+    return None
 
 
 def resolve_host(host):
@@ -365,7 +369,17 @@ def main(argv=None):
     ap.add_argument("--timeout", type=int, default=30)
     args = ap.parse_args(argv)
 
-    wx = fetch_weather(args.lat, args.lon)
+    wx = None
+    for attempt in range(3):
+        try:
+            wx = fetch_weather(args.lat, args.lon)
+            break
+        except Exception as e:
+            print("[W] fetch_weather 失败 (%d/3): %s" % (attempt + 1, e), file=sys.stderr)
+            time.sleep(2)
+    if wx is None:
+        print("[E] 天气数据获取失败", file=sys.stderr)
+        return 1
     img = render_dashboard(wx, args.city)
     if args.out:
         img.save(args.out)
