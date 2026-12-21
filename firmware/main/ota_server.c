@@ -11,6 +11,7 @@
  */
 #include "ota_server.h"
 #include "frame_buffer.h"
+#include "ota_progress.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -142,10 +143,14 @@ static esp_err_t ota_upload_post(httpd_req_t *req)
                             "{\"success\":false,\"error\":\"esp_ota_begin failed\"}");
     }
 
+    /* 黑白进度页：0% —— 开始接收 */
+    ota_progress_show(OTA_PROGRESS_RECV, 0, 0, (uint32_t)req->content_len);
+
     char *buf = (char *)malloc(4096);
     if (!buf) {
         esp_ota_abort(handle);
         s_ota_busy = false;
+        ota_progress_show(OTA_PROGRESS_FAIL, 0, 0, 0);
         return ota_send_err(req, "500 Internal Server Error",
                             "{\"success\":false,\"error\":\"out of memory\"}");
     }
@@ -153,6 +158,7 @@ static esp_err_t ota_upload_post(httpd_req_t *req)
     size_t remaining = (size_t)req->content_len;
     size_t total = 0;
     int last_pct = 0;
+    int shown_pct = 0;
 
     while (remaining > 0) {
         size_t want = remaining < 4096 ? remaining : 4096;
@@ -177,11 +183,20 @@ static esp_err_t ota_upload_post(httpd_req_t *req)
             last_pct = pct;
             ESP_LOGI(TAG, "OTA %d%% (%u bytes)", pct, (unsigned)total);
         }
+        /* 黑白进度页：每 25% 刷一次（每次 ~29s，电子纸的刷新速度所限） */
+        if (pct >= shown_pct + 25) {
+            shown_pct = pct;
+            ota_progress_show(OTA_PROGRESS_RECV, pct, (uint32_t)total,
+                              (uint32_t)req->content_len);
+        }
     }
 
     free(buf);
 
     if (err == ESP_OK) {
+        /* 黑白进度页：写入完成，正在校验 */
+        ota_progress_show(OTA_PROGRESS_VERIFY, 100, (uint32_t)total,
+                          (uint32_t)req->content_len);
         err = esp_ota_end(handle);   /* 校验镜像 */
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "esp_ota_end failed: %s", esp_err_to_name(err));
@@ -192,6 +207,8 @@ static esp_err_t ota_upload_post(httpd_req_t *req)
 
     if (err != ESP_OK) {
         s_ota_busy = false;
+        ota_progress_show(OTA_PROGRESS_FAIL, 0, (uint32_t)total,
+                          (uint32_t)req->content_len);
         return ota_send_err(req, "500 Internal Server Error",
                             "{\"success\":false,\"error\":\"OTA write/verify failed\"}");
     }
@@ -200,9 +217,15 @@ static esp_err_t ota_upload_post(httpd_req_t *req)
     if (err != ESP_OK) {
         s_ota_busy = false;
         ESP_LOGE(TAG, "esp_ota_set_boot_partition failed: %s", esp_err_to_name(err));
+        ota_progress_show(OTA_PROGRESS_FAIL, 0, (uint32_t)total,
+                          (uint32_t)req->content_len);
         return ota_send_err(req, "500 Internal Server Error",
                             "{\"success\":false,\"error\":\"set boot partition failed\"}");
     }
+
+    /* 黑白进度页：升级完成，正在重启 */
+    ota_progress_show(OTA_PROGRESS_DONE, 100, (uint32_t)total,
+                      (uint32_t)req->content_len);
 
     ESP_LOGI(TAG, "OTA success: %u bytes written to %s, boot partition set, rebooting",
              (unsigned)total, update->label);

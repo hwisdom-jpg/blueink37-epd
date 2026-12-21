@@ -248,3 +248,21 @@ cd epd-ssh-push/host
   原因：e-ink 断电保持画面，开机自检会把天气看板盖掉。
 - 通过 HTTP OTA 升到 v1.1.2（965,968 字节，ota_1）成功；重启后 2 秒连上。
 - 这样拔掉 USB 后即使重启，屏幕仍保持上次的看板图像。
+
+## 14. 2026-12-21：v1.1.3 — OTA 黑白进度页
+
+- 新增 `ota_progress.c/h` + `ota_font.h`（由 `host/gen_ota_font.py` 从 Hiragino 生成的 1-bit 字模）：
+  在 720×480 帧缓冲上用黑/白（色码 0/1）画进度页：
+  顶栏「固件升级」、阶段文字、130px 大字百分比、进度条、已接收字节、提示。
+- `ota_server.c` 的 `ota_upload_post()` 接入：
+  - 开始 → RECV 0%
+  - 接收中每 25% → RECV n%（每次整屏刷新 ~29s，所以 OTA 变慢）
+  - 收完 → VERIFY 100%（esp_ota_end 校验）
+  - set_boot_partition 成功 → DONE 100%
+  - 失败 → FAIL「升级失败」
+- 注意：因为进度刷新很慢，一次 OTA 从 ~30s 变成 ~400s（第二轮实测 412s，7 次刷新 + 传输）。
+  如果觉得太慢可以只保留 0% / 校验 / 完成 三帧。
+- 实测：v1.1.2 → v1.1.3 第一次 OTA（旧固件无进度页，30.6s）；
+  然后 v1.1.3 → v1.1.3 第二次 OTA（进度页生效，412.2s）成功；
+  重启后 app_version 1.1.3；随后重推天气看板恢复正常。
+- 预览：docs/ota-progress-preview.png

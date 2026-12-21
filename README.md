@@ -57,6 +57,14 @@ SSH 推图（默认关闭）：`main.c` 里 `#define ENABLE_SSH 0`。改 1 重�
 实测这张羊群照：原默认（cell1 无预设）抖动很碎；改为 cell2 + photo 预设(blur2.0) 后
 大片区域变干净、羊群仍可辨认。想更锐一点可以 `--cell 1` 或 `--blur 0.6`。
 
+## OTA 升级进度页（黑白）
+
+OTA 上传时屏幕前台显示黑白进度页：**固件升级 → 百分比大字 → 进度条 → 已接收字节 → 阶段提示**
+（接收 0/25/50/75/100% → 校验 → 完成/失败）。
+
+注意：电子纸整屏刷新一次约 29 秒，所以进度更新是「一帧一帧」的，一次 OTA 约 6-7 分钟。
+预览见 [docs/ota-progress-preview.png](docs/ota-progress-preview.png)。
+
 ## 天气看板（每天 08:00 自动推送）
 
 - `host/weather_dashboard.py`：open-meteo → 720×480 六色天气看板 → HTTP 推送

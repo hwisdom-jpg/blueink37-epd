@@ -5,6 +5,7 @@ idf_component_register(
         "net_server.c"
         "frame_buffer.c"
         "ota_server.c"
+        "ota_progress.c"
         "ssh_server.c"
         "ssh_commands.c"
     INCLUDE_DIRS "."
