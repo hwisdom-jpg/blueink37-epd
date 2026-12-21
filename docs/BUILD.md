@@ -241,3 +241,10 @@ cd epd-ssh-push/host
   空闲 20s 后 ping 6–228ms、curl 200/0.29s；再空闲 15s → curl 0.23s。
 - light sleep 时 USB-Serial/JTAG 会消失（正常现象，IDF 文档亦有说明）。
 - ⚠️ 有一次连接后连续 3 次 8s 超时（首次唤醒较慢），之后恢复正常；uptime 持续增长。
+
+## 13. 2026-12-21：v1.1.2 — 默认关闭开机六色条自检
+
+- main.c: `#define EPD_BOOT_SELFTEST 0`（默认；改 1 恢复自检）。
+  原因：e-ink 断电保持画面，开机自检会把天气看板盖掉。
+- 通过 HTTP OTA 升到 v1.1.2（965,968 字节，ota_1）成功；重启后 2 秒连上。
+- 这样拔掉 USB 后即使重启，屏幕仍保持上次的看板图像。

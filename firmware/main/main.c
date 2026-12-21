@@ -42,6 +42,13 @@
 
 static const char *TAG = "main";
 
+/* 开机是否刷六色条自检。0 = 跳过：e-ink 断电保持上一帧（天气看板），
+ * 重启后不会把看板盖掉。首次调试点屏时改回 1。 */
+#ifndef EPD_BOOT_SELFTEST
+#define EPD_BOOT_SELFTEST 0
+#endif
+
+
 
 #define FW_VERSION "epd-ssh-push v1.0"
 
@@ -56,6 +63,7 @@ static const char *TAG = "main";
 #define EPD_SSH_PORT 22
 #endif
 
+#if EPD_BOOT_SELFTEST
 static void draw_color_bars(void)
 {
     uint8_t *fb = fb_get();
@@ -80,6 +88,7 @@ static void draw_color_bars(void)
         ESP_LOGE(TAG, "自检刷新失败 —— 检查接线/BUSY 极性/供电");
     }
 }
+#endif
 
 void app_main(void)
 {
@@ -114,9 +123,12 @@ void app_main(void)
     };
     if (epd_init(&epd_cfg) != ESP_OK) {
         ESP_LOGE(TAG, "EPD 初始化失败（网络仍会启动）");
-    } else {
+    }
+#if EPD_BOOT_SELFTEST
+    else {
         draw_color_bars();
     }
+#endif
 
     /* 4. WiFi + HTTP（复用现有实现） */
     err = net_start(WIFI_SSID, WIFI_PASS);
